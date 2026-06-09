@@ -1,0 +1,64 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: naotou-auth
+  config:
+    import: optional:nacos:${spring.application.name}.yaml
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${NACOS_ADDR:60.205.216.171:8848}
+        namespace: ${NACOS_NAMESPACE:local}
+        username: ${NACOS_USERNAME:hjl-dev}
+        password: ${NACOS_PASSWORD:ghdadasd}
+      config:
+        server-addr: ${NACOS_ADDR:60.205.216.171:8848}
+        namespace: ${NACOS_NAMESPACE:local}
+        username: ${NACOS_USERNAME:hjl-dev}
+        password: ${NACOS_PASSWORD:ghdadasd}
+        file-extension: yaml
+        shared-configs:
+          - data-id: common.yaml
+            group: DEFAULT_GROUP
+  datasource:
+    url: jdbc:mysql://${MYSQL_HOST:121.199.38.85}:${MYSQL_PORT:3309}/naotou?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai
+    username: ${MYSQL_USER:root}
+    password: "${MYSQL_PASSWORD:R%9EYckVs7bcMVdsca#L}"
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      idle-timeout: 300000
+      max-lifetime: 600000
+      connection-timeout: 10000
+  data:
+    redis:
+      host: ${REDIS_HOST:r-k2jflnjm5rzy1odh9ppd.redis.zhangbei.rds.aliyuncs.com}
+      port: ${REDIS_PORT:16379}
+      password: ${REDIS_PASSWORD:r-k2jflnjm5rzy1odh9p:TkGBVf32F5pDXPLzwZLJ}
+      database: 0
+      lettuce:
+        pool:
+          max-active: 8
+          max-idle: 8
+          min-idle: 0
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    db-config:
+      logic-delete-field: status
+      logic-delete-value: 0
+      logic-not-delete-value: 1
+
+# JWT配置
+jwt:
+  secret: ${JWT_SECRET:naotou-ai-jwt-secret-key-2024-min-32-chars}
+
+logging:
+  level:
+    com.naotou: DEBUG

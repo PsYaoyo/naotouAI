@@ -1,0 +1,53 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: naotou-gateway
+  config:
+    import: optional:nacos:${spring.application.name}.yaml
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${NACOS_ADDR:60.205.216.171:8848}
+        namespace: ${NACOS_NAMESPACE:local}
+        username: ${NACOS_USERNAME:hjl-dev}
+        password: ${NACOS_PASSWORD:ghdadasd}
+      config:
+        server-addr: ${NACOS_ADDR:60.205.216.171:8848}
+        namespace: ${NACOS_NAMESPACE:local}
+        username: ${NACOS_USERNAME:hjl-dev}
+        password: ${NACOS_PASSWORD:ghdadasd}
+        file-extension: yaml
+    gateway:
+      discovery:
+        locator:
+          enabled: true
+          lower-case-service-id: true
+      routes:
+        - id: naotou-auth
+          uri: lb://naotou-auth
+          predicates:
+            - Path=/api/auth/**
+        - id: naotou-chat
+          uri: lb://naotou-chat
+          predicates:
+            - Path=/api/conversations/**,/api/chat/**
+        - id: naotou-knowledge
+          uri: lb://naotou-knowledge
+          predicates:
+            - Path=/api/knowledge-bases/**,/api/knowledge/**
+  data:
+    redis:
+      host: ${REDIS_HOST:r-k2jflnjm5rzy1odh9ppd.redis.zhangbei.rds.aliyuncs.com}
+      port: ${REDIS_PORT:16379}
+      password: ${REDIS_PASSWORD:r-k2jflnjm5rzy1odh9p:TkGBVf32F5pDXPLzwZLJ}
+      database: 0
+
+# JWT配置（与auth服务保持一致）
+jwt:
+  secret: ${JWT_SECRET:naotou-ai-jwt-secret-key-2024-min-32-chars}
+
+logging:
+  level:
+    com.naotou: DEBUG

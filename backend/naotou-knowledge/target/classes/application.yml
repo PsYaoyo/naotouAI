@@ -1,0 +1,85 @@
+server:
+  port: 8083
+
+spring:
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 10MB
+  application:
+    name: naotou-knowledge
+  config:
+    import: optional:nacos:${spring.application.name}.yaml
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${NACOS_ADDR:60.205.216.171:8848}
+        namespace: ${NACOS_NAMESPACE:local}
+        username: ${NACOS_USERNAME:hjl-dev}
+        password: ${NACOS_PASSWORD:ghdadasd}
+      config:
+        server-addr: ${NACOS_ADDR:60.205.216.171:8848}
+        namespace: ${NACOS_NAMESPACE:local}
+        username: ${NACOS_USERNAME:hjl-dev}
+        password: ${NACOS_PASSWORD:ghdadasd}
+        file-extension: yaml
+  ai:
+    openai:
+      api-key: ${OPENAI_API_KEY:sk-837syyvh2wvjrypzfaph}
+      base-url: ${OPENAI_BASE_URL:https://ai-gw.huice.com/wdt3/compatible-mode}
+      chat:
+        options:
+          model: qwen3-max
+      embedding:
+        options:
+          model: ${OPENAI_EMBEDDING_MODEL:text-embedding-v4}
+    vectorstore:
+      pgvector:
+        initialize-schema: true
+        index-type: hnsw
+        distance-type: cosine_distance
+        dimensions: 1024
+  datasource:
+    # MySQL - 业务数据
+    url: jdbc:mysql://${MYSQL_HOST:121.199.38.85}:${MYSQL_PORT:3309}/naotou?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai
+    username: ${MYSQL_USER:root}
+    password: ${MYSQL_PASSWORD:R%9EYckVs7bcMVdsca#L}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      idle-timeout: 300000
+      max-lifetime: 600000
+      connection-timeout: 10000
+  # PostgreSQL - 向量数据
+  datasource2:
+    url: jdbc:postgresql://${PG_HOST:localhost}:5432/naotou_vector
+    username: ${PG_USER:postgres}
+    password: ${PG_PASSWORD:123456}
+    driver-class-name: org.postgresql.Driver
+  data:
+    redis:
+      host: ${REDIS_HOST:r-k2jflnjm5rzy1odh9ppd.redis.zhangbei.rds.aliyuncs.com}
+      port: ${REDIS_PORT:16379}
+      password: ${REDIS_PASSWORD:r-k2jflnjm5rzy1odh9p:TkGBVf32F5pDXPLzwZLJ}
+      database: 0
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  global-config:
+    db-config:
+      logic-delete-field: status
+      logic-delete-value: 0
+      logic-not-delete-value: 1
+
+logging:
+  level:
+    com.naotou: DEBUG
+
+# 知识库文件存储
+naotou:
+  knowledge:
+    storage-path: ${KNOWLEDGE_STORAGE_PATH:./knowledgeDoc}
+    chunk-size: ${KNOWLEDGE_CHUNK_SIZE:500}
+    chunk-overlap: ${KNOWLEDGE_CHUNK_OVERLAP:50}

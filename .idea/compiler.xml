@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="CompilerConfiguration">
+    <option name="BUILD_PROCESS_HEAP_SIZE" value="1024" />
+    <annotationProcessing>
+      <profile name="Maven default annotation processors profile" enabled="true">
+        <sourceOutputDir name="target/generated-sources/annotations" />
+        <sourceTestOutputDir name="target/generated-test-sources/test-annotations" />
+        <outputRelativeToContentRoot value="true" />
+        <module name="naotou-auth" />
+        <module name="naotou-common" />
+        <module name="naotou-gateway" />
+        <module name="naotou-chat" />
+        <module name="naotou-knowledge" />
+      </profile>
+    </annotationProcessing>
+  </component>
+  <component name="JavacSettings">
+    <option name="ADDITIONAL_OPTIONS_OVERRIDE">
+      <module name="naotou-auth" options="-parameters" />
+      <module name="naotou-chat" options="-parameters" />
+      <module name="naotou-common" options="-parameters" />
+      <module name="naotou-gateway" options="-parameters" />
+      <module name="naotou-knowledge" options="-parameters" />
+    </option>
+  </component>
+</project>
