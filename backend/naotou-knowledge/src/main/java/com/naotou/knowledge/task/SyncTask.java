@@ -80,6 +80,7 @@ public class SyncTask {
                     new TypeReference<Map<String, Object>>() {});
             String repoUrl = (String) config.get("git_url");
             String accessToken = (String) config.get("access_token");
+            String branch = (String) config.getOrDefault("branch", "master");
 
             if (repoUrl == null || repoUrl.isBlank()) {
                 log.warn("配置中未指定git_url, 跳过同步: kbId={}", kb.getId());
@@ -87,7 +88,7 @@ public class SyncTask {
             }
 
             // 使用GitSyncService克隆并获取所有代码文件
-            List<GitSyncService.GitFileInfo> files = gitSyncService.cloneAndListFiles(repoUrl, accessToken);
+            List<GitSyncService.GitFileInfo> files = gitSyncService.cloneAndListFiles(repoUrl, accessToken, branch);
             log.info("代码仓库扫描完成: kbId={}, fileCount={}", kb.getId(), files.size());
 
             // 删除该知识库下之前的文档和向量

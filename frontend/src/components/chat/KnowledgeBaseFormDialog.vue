@@ -50,6 +50,13 @@
           />
         </el-form-item>
 
+        <el-form-item label="分支（必填）" prop="branch">
+          <el-input
+            v-model="form.branch"
+            placeholder="master"
+          />
+        </el-form-item>
+
         <el-form-item label="访问令牌（必填）" prop="access_token">
           <el-input
             v-model="form.access_token"
@@ -113,6 +120,7 @@ const defaultForm = {
   description: '',
   git_url: '',
   access_token: '',
+  branch: '',
   sync_interval: 60
 }
 
@@ -131,6 +139,9 @@ const rules = {
   ],
   access_token: [
     { required: true, message: '请输入访问令牌', trigger: 'blur' }
+  ],
+  branch: [
+    { required: true, message: '请指定分支名称', trigger: 'blur' }
   ]
 }
 
@@ -152,6 +163,7 @@ watch(
           description: props.editData.description || '',
           git_url: config.git_url || '',
           access_token: '',
+          branch: config.branch || 'master',
           sync_interval: props.editData.syncInterval || 60
         })
       } else {
@@ -173,6 +185,7 @@ async function handleSave() {
     if (form.type === 'CODE') {
       config.git_url = form.git_url || ''
       config.access_token = form.access_token || ''
+      config.branch = form.branch || 'master'
     }
     // DOCUMENT type: empty config, documents are added after creation
 

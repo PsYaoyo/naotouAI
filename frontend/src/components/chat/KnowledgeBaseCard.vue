@@ -5,9 +5,14 @@
         <el-icon :size="18"><Folder /></el-icon>
         <span class="kb-name">{{ kb.name }}</span>
       </div>
-      <el-tag size="small" :type="typeTagColor">
-        {{ kb.type || 'DOCUMENT' }}
-      </el-tag>
+      <div class="kb-tags">
+        <el-tag size="small" :type="typeTagColor">
+          {{ kb.type || 'DOCUMENT' }}
+        </el-tag>
+        <el-tag v-if="kb.syncing" size="small" type="warning">同步中</el-tag>
+        <el-tag v-else-if="kb.lastSyncAt" size="small" type="success">已同步</el-tag>
+        <el-tag v-else size="small" type="info">未同步</el-tag>
+      </div>
     </div>
 
     <p v-if="kb.description" class="kb-description">{{ kb.description }}</p>
@@ -15,12 +20,12 @@
     <div class="kb-card-meta">
       <span class="meta-item">
         <el-icon :size="14"><Document /></el-icon>
-        0 个文档
+        {{ kb.type === 'CODE' ? kb.chunkCount + ' 个分块' : kb.documentCount + ' 个文档' }}
       </span>
     </div>
 
     <div class="kb-card-actions">
-      <el-button text size="small" :icon="Refresh" @click.stop="$emit('sync')">
+      <el-button text size="small" :icon="Refresh" :loading="kb.syncing" @click.stop="$emit('sync')">
         同步
       </el-button>
       <el-button text size="small" :icon="Edit" @click.stop="$emit('edit')">
@@ -35,7 +40,7 @@
 
 <script setup>
 import { computed } from 'vue'
-import { Folder, Document, Refresh, Edit, Delete } from '@element-plus/icons-vue'
+import { Folder, Document, Timer, Refresh, Edit, Delete } from '@element-plus/icons-vue'
 
 const props = defineProps({
   kb: {
@@ -69,24 +74,20 @@ const typeTagColor = computed(() => {
   transition: all 0.2s;
   background: #fff;
 }
-
 .kb-card:hover {
   border-color: #409eff;
   box-shadow: 0 2px 8px rgba(64, 158, 255, 0.12);
 }
-
 .kb-card.selected {
   border-color: #409eff;
   background: #ecf5ff;
 }
-
 .kb-card-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   margin-bottom: 6px;
 }
-
 .kb-card-title {
   display: flex;
   align-items: center;
@@ -95,7 +96,6 @@ const typeTagColor = computed(() => {
   overflow: hidden;
   color: #409eff;
 }
-
 .kb-name {
   font-size: 14px;
   font-weight: 600;
@@ -104,7 +104,11 @@ const typeTagColor = computed(() => {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
+.kb-tags {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
 .kb-description {
   font-size: 12px;
   color: #909399;
@@ -113,13 +117,11 @@ const typeTagColor = computed(() => {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-
 .kb-card-meta {
   display: flex;
   gap: 16px;
   margin-bottom: 10px;
 }
-
 .meta-item {
   display: flex;
   align-items: center;
@@ -127,7 +129,6 @@ const typeTagColor = computed(() => {
   font-size: 12px;
   color: #909399;
 }
-
 .kb-card-actions {
   display: flex;
   gap: 4px;

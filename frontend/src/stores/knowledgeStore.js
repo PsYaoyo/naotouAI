@@ -95,6 +95,11 @@ export const useKnowledgeStore = defineStore('knowledge', () => {
     try {
       const response = await knowledgeApi.getDocuments(kbId)
       documents.value = response.data.data || response.data || []
+      // 更新 KB 卡片的文档数
+      const kb = kbList.value.find(k => k.id === kbId)
+      if (kb) {
+        kb.documentCount = Array.isArray(documents.value) ? documents.value.length : 0
+      }
     } catch (error) {
       console.error('Failed to fetch documents:', error)
       documents.value = []

@@ -131,14 +131,19 @@ async function handleDeleteKb(kb) {
 
 async function handleSyncKb(kb) {
   try {
+    kb.syncing = true
     await sync(kb.id)
-    // 同步完成后重新拉取知识库列表和当前文档
+    // 同步完成后重新拉取
     await fetchAll()
     if (selectedKbId.value === kb.id) {
+      docLoading.value = true
       await fetchDocuments(kb.id)
+      docLoading.value = false
     }
   } catch (err) {
     console.error('Failed to sync knowledge base:', err)
+  } finally {
+    kb.syncing = false
   }
 }
 

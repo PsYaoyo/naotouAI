@@ -81,5 +81,6 @@ logging:
 naotou:
   knowledge:
     storage-path: ${KNOWLEDGE_STORAGE_PATH:./knowledgeDoc}
+    git-storage-path: ${GIT_STORAGE_PATH:./knowledgeGit}
     chunk-size: ${KNOWLEDGE_CHUNK_SIZE:500}
     chunk-overlap: ${KNOWLEDGE_CHUNK_OVERLAP:50}
