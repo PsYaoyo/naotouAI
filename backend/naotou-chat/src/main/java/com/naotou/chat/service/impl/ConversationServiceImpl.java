@@ -27,7 +27,6 @@ public class ConversationServiceImpl implements ConversationService {
     public Page<Conversation> listConversations(Long userId, int page, int size, String keyword) {
         LambdaQueryWrapper<Conversation> wrapper = new LambdaQueryWrapper<Conversation>()
                 .eq(Conversation::getUserId, userId)
-                .eq(Conversation::getStatus, 1)
                 .orderByDesc(Conversation::getUpdatedAt);
 
         if (keyword != null && !keyword.isBlank()) {

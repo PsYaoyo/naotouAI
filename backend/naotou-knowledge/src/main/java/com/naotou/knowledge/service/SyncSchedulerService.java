@@ -36,7 +36,6 @@ public class SyncSchedulerService {
         // 查询所有启用了定时同步且状态正常的知识库
         List<KnowledgeBase> kbList = kbMapper.selectList(
                 new LambdaQueryWrapper<KnowledgeBase>()
-                        .eq(KnowledgeBase::getStatus, 1)
                         .gt(KnowledgeBase::getSyncInterval, 0)
         );
 

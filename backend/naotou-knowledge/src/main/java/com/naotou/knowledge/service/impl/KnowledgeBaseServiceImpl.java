@@ -10,6 +10,7 @@ import com.naotou.knowledge.mapper.DocumentMapper;
 import com.naotou.knowledge.mapper.KnowledgeBaseMapper;
 import com.naotou.knowledge.service.EmbeddingService;
 import com.naotou.knowledge.service.FileStorageService;
+import com.naotou.knowledge.service.GitSyncService;
 import com.naotou.knowledge.service.KnowledgeBaseService;
 import com.naotou.knowledge.task.SyncTask;
 import lombok.RequiredArgsConstructor;
@@ -34,6 +35,7 @@ public class KnowledgeBaseServiceImpl implements KnowledgeBaseService {
     private final SyncTask syncTask;
     private final StringRedisTemplate redisTemplate;
     private final FileStorageService fileStorageService;
+    private final GitSyncService gitSyncService;
 
     @Override
     public Page<KnowledgeBase> listKbs(Long userId, String type, String keyword, int page, int size) {
@@ -88,18 +90,25 @@ public class KnowledgeBaseServiceImpl implements KnowledgeBaseService {
     @Transactional
     public void deleteKb(Long id, Long userId) {
         KnowledgeBase kb = getKb(id, userId);
-        // 删除所有文档：向量 + 本地文件 + MySQL 记录
-        List<Document> docs = getDocuments(id, userId);
-        for (Document doc : docs) {
-            if (doc.getChunkCount() > 0) {
-                embeddingService.deleteDocumentChunks(doc.getId());
+
+        if ("CODE".equalsIgnoreCase(kb.getType())) {
+            // 代码类型：删向量 + 删 Git 本地仓库 + 删 KB 记录
+            embeddingService.deleteKbChunks(id);
+            gitSyncService.deleteRepo(id);
+            kbMapper.deleteById(id);
+        } else {
+            // 文档类型：级联删文档 + 向量 + 本地文件 + KB 记录
+            List<Document> docs = getDocuments(id, userId);
+            for (Document doc : docs) {
+                if (doc.getChunkCount() > 0) {
+                    embeddingService.deleteDocumentChunks(doc.getId());
+                }
+                fileStorageService.deleteByPath(doc.getSourceUrl());
+                documentMapper.deleteById(doc.getId());
             }
-            fileStorageService.deleteByPath(doc.getSourceUrl());
-            documentMapper.deleteById(doc.getId());
+            kbMapper.deleteById(id);
         }
-        // 物理删除知识库
-        kbMapper.deleteById(id);
-        log.info("知识库已删除: id={}, name={}", id, kb.getName());
+        log.info("知识库已删除: id={}, name={}, type={}", id, kb.getName(), kb.getType());
     }
 
     @Override

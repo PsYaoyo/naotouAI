@@ -10,18 +10,24 @@ import java.util.List;
 public interface EmbeddingService {
 
     /**
-     * 读取文件、分块、向量化并存储
-     * @param documentId 文档ID
-     * @param kbId 知识库ID
-     * @param sourceUrl 文件本地路径
-     * @return 生成的向量块数
+     * 读取文件、分块、向量化并存储（文档类型）
      */
     int embedDocument(Long documentId, Long kbId, String sourceUrl);
+
+    /**
+     * 代码文件向量化（元数据用 kbId + filePath，不依赖 documentId）
+     */
+    int embedCodeFile(Long kbId, String filePath, String sourceUrl);
 
     /**
      * 删除文档的所有向量块
      */
     void deleteDocumentChunks(Long documentId);
+
+    /**
+     * 删除知识库下所有向量块（代码类型）
+     */
+    void deleteKbChunks(Long kbId);
 
     /**
      * 语义搜索

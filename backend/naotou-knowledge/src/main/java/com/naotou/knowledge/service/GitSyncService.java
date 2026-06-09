@@ -1,5 +1,6 @@
 package com.naotou.knowledge.service;
 
+import java.nio.file.Path;
 import java.util.List;
 
 /**
@@ -8,14 +9,24 @@ import java.util.List;
 public interface GitSyncService {
 
     /**
-     * 克隆仓库并列出所有代码文件信息
-     *
+     * 克隆或拉取仓库到持久化目录（不删除）
      * @param repoUrl     Git仓库URL
-     * @param accessToken 访问令牌（可选，用于私有仓库）
+     * @param accessToken 访问令牌
      * @param branch      分支名称
+     * @param kbId        知识库ID（用作目录名）
      * @return 文件信息列表
      */
-    List<GitFileInfo> cloneAndListFiles(String repoUrl, String accessToken, String branch);
+    List<GitFileInfo> cloneOrPull(String repoUrl, String accessToken, String branch, Long kbId);
+
+    /**
+     * 获取知识库的本地仓库路径
+     */
+    Path getRepoPath(Long kbId);
+
+    /**
+     * 删除知识库的本地仓库
+     */
+    void deleteRepo(Long kbId);
 
     /**
      * Git文件信息记录

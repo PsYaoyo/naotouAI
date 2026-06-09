@@ -31,99 +31,96 @@ public class GitSyncServiceImpl implements GitSyncService {
     }
 
     @Override
-    public List<GitFileInfo> cloneAndListFiles(String repoUrl, String accessToken, String branch) {
-        String repoName = extractRepoName(repoUrl);
-        Path repoDir = baseDir.resolve(repoName + "-" + System.currentTimeMillis());
-        Git git = null;
+    public List<GitFileInfo> cloneOrPull(String repoUrl, String accessToken, String branch, Long kbId) {
+        Path repoDir = getRepoPath(kbId);
+        String branchName = (branch != null && !branch.isBlank()) ? branch : "master";
 
         try {
-            Files.createDirectories(repoDir);
-            String branchName = (branch != null && !branch.isBlank()) ? branch : "master";
-            log.info("开始克隆仓库: repoUrl={}, branch={}, dir={}", repoUrl, branchName, repoDir);
-
-            var cloneCommand = Git.cloneRepository()
-                    .setURI(repoUrl)
-                    .setDirectory(repoDir.toFile())
-                    .setBranch(branchName)
-                    .setDepth(1)
-                    .setCloneAllBranches(false);
-
-            if (accessToken != null && !accessToken.isBlank()) {
-                cloneCommand.setCredentialsProvider(
-                        new UsernamePasswordCredentialsProvider(accessToken, ""));
+            if (Files.exists(repoDir.resolve(".git"))) {
+                // 已存在 → git pull
+                log.info("仓库已存在，执行 pull: kbId={}, dir={}", kbId, repoDir);
+                try (Git git = Git.open(repoDir.toFile())) {
+                    git.pull()
+                            .setRemoteBranchName(branchName)
+                            .setCredentialsProvider(buildCredentials(accessToken))
+                            .call();
+                }
+            } else {
+                // 不存在 → git clone
+                log.info("开始克隆仓库: kbId={}, url={}, branch={}", kbId, repoUrl, branchName);
+                Files.createDirectories(repoDir);
+                try (Git git = Git.cloneRepository()
+                        .setURI(repoUrl)
+                        .setDirectory(repoDir.toFile())
+                        .setBranch(branchName)
+                        .setCredentialsProvider(buildCredentials(accessToken))
+                        .setDepth(1)
+                        .call()) {
+                    log.info("仓库克隆成功: kbId={}", kbId);
+                }
             }
 
-            git = cloneCommand.call();
-            log.info("仓库克隆成功: repoUrl={}, branch={}", repoUrl,
-                    git.getRepository().getBranch());
-
-            // 统计所有文件
-            long totalFiles = Files.walk(repoDir)
-                    .filter(Files::isRegularFile)
-                    .filter(p -> !p.startsWith(repoDir.resolve(".git")))
-                    .count();
-            log.info("仓库文件总数(不含.git): {}", totalFiles);
-
-            // 遍历文件树，过滤代码文件
+            // 遍历收集代码文件
             List<GitFileInfo> files = new ArrayList<>();
             Files.walk(repoDir)
                     .filter(Files::isRegularFile)
                     .filter(p -> !p.startsWith(repoDir.resolve(".git")))
+                    .filter(this::isCodeFile)
+                    .filter(p -> !isBinaryFile(p))
                     .forEach(path -> {
-                        if (isCodeFile(path) && !isBinaryFile(path)) {
-                            try {
-                                String content = Files.readString(path, StandardCharsets.UTF_8);
-                                String relativePath = repoDir.relativize(path).toString();
-                                files.add(new GitFileInfo(relativePath, content));
-                            } catch (IOException e) {
-                                log.warn("读取文件失败: {}", path, e);
-                            }
+                        try {
+                            String content = Files.readString(path, StandardCharsets.UTF_8);
+                            String relativePath = repoDir.relativize(path).toString();
+                            files.add(new GitFileInfo(relativePath, content));
+                        } catch (IOException e) {
+                            log.warn("读取文件失败: {}", path, e);
                         }
                     });
 
-            log.info("仓库文件扫描完成: repoUrl={}, totalFiles={}, codeFiles={}",
-                    repoUrl, totalFiles, files.size());
+            log.info("仓库文件扫描完成: kbId={}, codeFiles={}", kbId, files.size());
             return files;
         } catch (Exception e) {
-            log.error("Git仓库克隆/扫描失败: repoUrl={}, error={}", repoUrl, e.getMessage(), e);
+            log.error("Git操作失败: kbId={}, url={}", kbId, repoUrl, e);
             return List.of();
-        } finally {
-            if (git != null) {
-                git.close();
-            }
-            cleanupDir(repoDir);
         }
     }
 
-    private void cleanupDir(Path dir) {
-        if (dir == null || !Files.exists(dir)) return;
+    @Override
+    public Path getRepoPath(Long kbId) {
+        return baseDir.resolve("repo-" + kbId);
+    }
+
+    @Override
+    public void deleteRepo(Long kbId) {
+        Path repoDir = getRepoPath(kbId);
+        if (!Files.exists(repoDir)) return;
         for (int i = 0; i < 3; i++) {
             try {
-                Files.walk(dir)
+                Files.walk(repoDir)
                         .sorted(Comparator.reverseOrder())
                         .forEach(p -> {
                             try { Files.deleteIfExists(p); }
                             catch (IOException ignored) { }
                         });
-                // 确保根目录也被删除
-                Files.deleteIfExists(dir);
+                Files.deleteIfExists(repoDir);
+                log.info("Git仓库已删除: kbId={}", kbId);
                 break;
             } catch (IOException e) {
                 if (i < 2) {
                     System.gc();
                     try { Thread.sleep(500); } catch (InterruptedException ignored) { }
                 } else {
-                    log.warn("清理Git目录失败(已重试3次): {}", dir);
+                    log.warn("删除Git仓库失败: kbId={}", kbId);
                 }
             }
         }
     }
 
-    private String extractRepoName(String url) {
-        if (url == null) return "repo";
-        String name = url.substring(url.lastIndexOf('/') + 1);
-        if (name.endsWith(".git")) name = name.substring(0, name.length() - 4);
-        return name.replaceAll("[^a-zA-Z0-9_\\-.]", "_");
+    private UsernamePasswordCredentialsProvider buildCredentials(String token) {
+        if (token != null && !token.isBlank()) {
+            return new UsernamePasswordCredentialsProvider("oauth2", token);
+        }
+        return null;
     }
 
     private boolean isCodeFile(Path path) {
@@ -146,15 +143,5 @@ public class GitSyncServiceImpl implements GitSyncService {
         } catch (IOException e) {
             return true;
         }
-    }
-
-    private void deleteRecursively(Path path) throws IOException {
-        if (!Files.exists(path)) return;
-        Files.walk(path)
-                .sorted(Comparator.reverseOrder())
-                .forEach(p -> {
-                    try { Files.deleteIfExists(p); }
-                    catch (IOException ignored) { }
-                });
     }
 }

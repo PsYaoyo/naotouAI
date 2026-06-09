@@ -80,7 +80,8 @@ const {
   remove,
   sync,
   fetchDocuments,
-  removeDoc
+  removeDoc,
+  kbList
 } = useKnowledgeBase()
 
 const selectedKbId = ref(null)
@@ -132,18 +133,33 @@ async function handleDeleteKb(kb) {
 async function handleSyncKb(kb) {
   try {
     kb.syncing = true
+    kb.syncFailed = false
+    const oldSyncAt = kb.lastSyncAt
     await sync(kb.id)
-    // 同步完成后重新拉取
-    await fetchAll()
-    if (selectedKbId.value === kb.id) {
-      docLoading.value = true
-      await fetchDocuments(kb.id)
-      docLoading.value = false
+
+    // 轮询等待异步同步完成（每2秒检查一次，最多5分钟）
+    for (let i = 0; i < 150; i++) {
+      await new Promise(r => setTimeout(r, 2000))
+      await fetchAll()
+      const updated = kbList.value.find(k => k.id === kb.id)
+      if (updated && updated.lastSyncAt && updated.lastSyncAt !== oldSyncAt) {
+        // 同步完成：刷新文档列表
+        kb.syncing = false
+        if (selectedKbId.value === kb.id) {
+          docLoading.value = true
+          await fetchDocuments(kb.id)
+          docLoading.value = false
+        }
+        return
+      }
     }
+    // 超时
+    kb.syncing = false
+    kb.syncFailed = true
   } catch (err) {
     console.error('Failed to sync knowledge base:', err)
-  } finally {
     kb.syncing = false
+    kb.syncFailed = true
   }
 }
 

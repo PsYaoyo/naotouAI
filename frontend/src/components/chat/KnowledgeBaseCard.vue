@@ -10,6 +10,7 @@
           {{ kb.type || 'DOCUMENT' }}
         </el-tag>
         <el-tag v-if="kb.syncing" size="small" type="warning">同步中</el-tag>
+        <el-tag v-else-if="kb.syncFailed" size="small" type="danger">同步失败</el-tag>
         <el-tag v-else-if="kb.lastSyncAt" size="small" type="success">已同步</el-tag>
         <el-tag v-else size="small" type="info">未同步</el-tag>
       </div>

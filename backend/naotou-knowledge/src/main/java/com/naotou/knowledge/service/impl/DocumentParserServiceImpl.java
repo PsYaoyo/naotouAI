@@ -273,7 +273,6 @@ public class DocumentParserServiceImpl implements DocumentParserService {
             List<Document> docs = documentMapper.selectList(
                     new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<Document>()
                             .eq(Document::getKbId, kb.getId())
-                            .eq(Document::getStatus, 1)
             );
 
             for (Document doc : docs) {

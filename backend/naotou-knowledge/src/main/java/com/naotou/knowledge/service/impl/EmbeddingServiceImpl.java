@@ -109,25 +109,7 @@ public class EmbeddingServiceImpl implements EmbeddingService {
                 chunkTexts.add(chunk.getContent());
             }
 
-            // 4. 分批调用 EmbeddingModel 生成向量（API 限制每批最多 10 条）
-            int batchSize = 10;
-            for (int i = 0; i < chunkTexts.size(); i += batchSize) {
-                int end = Math.min(i + batchSize, chunkTexts.size());
-                List<String> batch = chunkTexts.subList(i, end);
-                List<float[]> batchEmbeddings = embeddingModel.embed(batch);
-
-                for (int j = 0; j < batch.size(); j++) {
-                    if (j < batchEmbeddings.size()) {
-                        chunks.get(i + j).setEmbedding(batchEmbeddings.get(j));
-                    }
-                }
-                log.debug("向量批次完成: docId={}, batch={}-{}/{}",
-                        documentId, i, end, chunkTexts.size());
-            }
-            log.info("向量生成完成: docId={}, total={}", documentId, chunkTexts.size());
-
-            // 5. 批量写入 VectorStore
-            vectorStore.add(chunks);
+            embedAndStore(chunks, chunkTexts);
             log.info("文档向量化并存储完成: docId={}, chunks={}", documentId, chunks.size());
             return chunks.size();
 
@@ -144,6 +126,63 @@ public class EmbeddingServiceImpl implements EmbeddingService {
                 documentId.toString()
         );
         log.info("文档向量已删除: documentId={}", documentId);
+    }
+
+    @Override
+    public void deleteKbChunks(Long kbId) {
+        pgJdbcTemplate.update(
+                "DELETE FROM vector_store WHERE metadata->>'kb_id' = ?",
+                kbId.toString()
+        );
+        log.info("知识库向量已删除: kbId={}", kbId);
+    }
+
+    @Override
+    public int embedCodeFile(Long kbId, String filePath, String sourceUrl) {
+        Path path = Path.of(sourceUrl);
+        if (!Files.isRegularFile(path)) {
+            log.error("文件不存在: {}", sourceUrl);
+            return 0;
+        }
+        try {
+            // 读取 → 分块 → 嵌入 → 存储（元数据用 kbId + filePath）
+            TikaDocumentReader reader = new TikaDocumentReader(new FileSystemResource(sourceUrl));
+            List<Document> docs = reader.read();
+            if (docs.isEmpty()) return 0;
+
+            TokenTextSplitter splitter = new TokenTextSplitter(chunkSize, chunkOverlap, 5, 10000, true);
+            List<Document> chunks = splitter.apply(docs);
+            if (chunks.isEmpty()) return 0;
+
+            List<String> texts = new ArrayList<>();
+            for (int i = 0; i < chunks.size(); i++) {
+                Document c = chunks.get(i);
+                c.getMetadata().put("kb_id", kbId);
+                c.getMetadata().put("file_path", filePath);
+                c.getMetadata().put("chunk_index", i);
+                texts.add(c.getContent());
+            }
+
+            embedAndStore(chunks, texts);
+            log.info("代码文件向量化完成: kbId={}, path={}, chunks={}", kbId, filePath, chunks.size());
+            return chunks.size();
+        } catch (Exception e) {
+            log.error("代码文件向量化失败: kbId={}, path={}", kbId, sourceUrl, e);
+            return 0;
+        }
+    }
+
+    private void embedAndStore(List<Document> chunks, List<String> texts) {
+        int batchSize = 10;
+        for (int i = 0; i < texts.size(); i += batchSize) {
+            int end = Math.min(i + batchSize, texts.size());
+            List<String> batch = texts.subList(i, end);
+            List<float[]> embs = embeddingModel.embed(batch);
+            for (int j = 0; j < batch.size(); j++) {
+                if (j < embs.size()) chunks.get(i + j).setEmbedding(embs.get(j));
+            }
+        }
+        vectorStore.add(chunks);
     }
 
     @Override
