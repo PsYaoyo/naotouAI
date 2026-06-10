@@ -76,6 +76,10 @@ public class AuthServiceImpl implements AuthService {
 
         String refreshKey = AuthConstants.REFRESH_TOKEN_PREFIX + user.getId() + ":" + refreshToken;
         redisTemplate.opsForValue().set(refreshKey, "1", 7, TimeUnit.DAYS);
+        // O(1)反向索引: token → userId，避免使用 KEYS 命令
+        redisTemplate.opsForValue().set(
+                AuthConstants.REFRESH_TOKEN_INDEX + refreshToken,
+                user.getId().toString(), 7, TimeUnit.DAYS);
 
         return LoginResponse.builder()
                 .token(accessToken)
@@ -87,18 +91,18 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     public LoginResponse refreshToken(String refreshToken) {
-        // 通过扫描Redis key找到对应的用户
-        String pattern = AuthConstants.REFRESH_TOKEN_PREFIX + "*:" + refreshToken;
-        var keys = redisTemplate.keys(pattern);
-        if (keys == null || keys.isEmpty()) {
+        // O(1)查找：通过反向索引获取userId
+        String indexKey = AuthConstants.REFRESH_TOKEN_INDEX + refreshToken;
+        String userIdStr = redisTemplate.opsForValue().get(indexKey);
+        if (userIdStr == null) {
             throw new UnauthorizedException("刷新令牌无效或已过期");
         }
+        Long userId = Long.parseLong(userIdStr);
 
-        String key = keys.iterator().next();
-        Long userId = Long.parseLong(key.split(":")[2]);
-
-        // 删除旧的refresh token
-        redisTemplate.delete(key);
+        // 删除旧的refresh token（双向清理）
+        redisTemplate.delete(indexKey);
+        String oldRefreshKey = AuthConstants.REFRESH_TOKEN_PREFIX + userId + ":" + refreshToken;
+        redisTemplate.delete(oldRefreshKey);
 
         User user = userMapper.selectById(userId);
         if (user == null || user.getStatus() == 0) {
@@ -111,6 +115,9 @@ public class AuthServiceImpl implements AuthService {
 
         String newRefreshKey = AuthConstants.REFRESH_TOKEN_PREFIX + userId + ":" + newRefreshToken;
         redisTemplate.opsForValue().set(newRefreshKey, "1", 7, TimeUnit.DAYS);
+        redisTemplate.opsForValue().set(
+                AuthConstants.REFRESH_TOKEN_INDEX + newRefreshToken,
+                userId.toString(), 7, TimeUnit.DAYS);
 
         return LoginResponse.builder()
                 .token(newAccessToken)
@@ -141,10 +148,20 @@ public class AuthServiceImpl implements AuthService {
         );
 
         // 清除该用户所有RefreshToken
-        String pattern = AuthConstants.REFRESH_TOKEN_PREFIX + userId + ":*";
-        var keys = redisTemplate.keys(pattern);
-        if (keys != null && !keys.isEmpty()) {
-            redisTemplate.delete(keys);
+        // 注意：阿里云 Redis 可能禁用 KEYS 命令，此处降级处理
+        try {
+            String pattern = AuthConstants.REFRESH_TOKEN_PREFIX + userId + ":*";
+            var keys = redisTemplate.keys(pattern);
+            if (keys != null && !keys.isEmpty()) {
+                for (String key : keys) {
+                    // 同时删除反向索引
+                    String tokenPart = key.substring(key.lastIndexOf(':') + 1);
+                    redisTemplate.delete(AuthConstants.REFRESH_TOKEN_INDEX + tokenPart);
+                    redisTemplate.delete(key);
+                }
+            }
+        } catch (Exception e) {
+            log.warn("清理RefreshToken失败(可能KEYS命令被禁用): userId={}", userId, e);
         }
 
         log.info("用户注销: userId={}", userId);

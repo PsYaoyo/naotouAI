@@ -2,6 +2,7 @@
 *.class
 .idea/
 
+
 # Log file
 *.log
 
@@ -24,3 +25,12 @@
 hs_err_pid*
 replay_pid*
 
+/.idea/claudeCodeTabState.xml
+/.idea/compiler.xml
+/.idea/encodings.xml
+/.idea/jarRepositories.xml
+/.idea/misc.xml
+/.idea/modules.xml
+/.idea/vcs.xml
+/.idea/workspace.xml
+/.idea/.gitignore

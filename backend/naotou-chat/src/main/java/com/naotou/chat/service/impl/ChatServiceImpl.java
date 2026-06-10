@@ -61,7 +61,7 @@ public class ChatServiceImpl implements ChatService {
 
         // 3. 检索知识库（RAG）
         List<ChunkResult> chunks = Collections.emptyList();
-        if (request.getKbIds() != null && !request.getKbIds().isEmpty()) {
+        if (request.getKbIds() != null && !request.getKbIds().isEmpty() && userId != null) {
             chunks = new ArrayList<>();
             for (Long kbId : request.getKbIds()) {
                 try {

@@ -8,6 +8,7 @@ import com.naotou.chat.service.ConversationService;
 import com.naotou.common.constant.AuthConstants;
 import com.naotou.common.dto.ChatRequest;
 import com.naotou.common.dto.R;
+import com.naotou.common.exception.UnauthorizedException;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -99,7 +100,11 @@ public class ChatController {
     }
 
     private Long getUserId(HttpServletRequest request) {
-        return Long.parseLong(request.getHeader(AuthConstants.USER_ID_HEADER));
+        String header = request.getHeader(AuthConstants.USER_ID_HEADER);
+        if (header == null || header.isBlank() || "null".equals(header)) {
+            throw new UnauthorizedException("用户身份无效");
+        }
+        return Long.parseLong(header);
     }
 
     @lombok.Data

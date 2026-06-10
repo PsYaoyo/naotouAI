@@ -20,6 +20,9 @@ public class AuthConstants {
     /** Redis刷新令牌前缀 */
     public static final String REFRESH_TOKEN_PREFIX = "naotou:refresh:";
 
+    /** Redis刷新令牌反向索引（token→userId，用于O(1)查找） */
+    public static final String REFRESH_TOKEN_INDEX = "naotou:refresh_token:";
+
     /** Redis黑名单前缀 */
     public static final String BLACKLIST_PREFIX = "naotou:blacklist:";
 

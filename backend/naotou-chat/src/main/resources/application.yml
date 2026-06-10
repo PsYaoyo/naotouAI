@@ -21,11 +21,11 @@ spring:
         file-extension: yaml
   ai:
     openai:
-      api-key: ${OPENAI_API_KEY:sk-xxx}
-      base-url: ${OPENAI_BASE_URL:https://api.openai.com}
+      api-key: ${OPENAI_API_KEY:sk-837syyvh2wvjrypzfaph}
+      base-url: ${OPENAI_BASE_URL:https://ai-gw.huice.com/wdt3/compatible-mode}
       chat:
         options:
-          model: ${OPENAI_CHAT_MODEL:gpt-4o}
+          model: ${OPENAI_CHAT_MODEL:qwen3-max}
           temperature: 0.7
   datasource:
     url: jdbc:mysql://${MYSQL_HOST:121.199.38.85}:${MYSQL_PORT:3309}/naotou?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai

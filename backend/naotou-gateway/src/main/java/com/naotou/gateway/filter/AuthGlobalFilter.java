@@ -68,6 +68,9 @@ public class AuthGlobalFilter implements GlobalFilter, Ordered {
 
         // 提取用户信息并注入请求头
         Long userId = JwtUtil.getUserId(token, jwtSecret);
+        if (userId == null) {
+            return unauthorized(exchange, "Token解析失败");
+        }
 
         ServerHttpRequest mutatedRequest = exchange.getRequest().mutate()
                 .header(AuthConstants.USER_ID_HEADER, userId.toString())
