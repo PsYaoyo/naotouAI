@@ -56,9 +56,8 @@ const suggestedQuestions = [
 // Watch for route param changes to load conversation
 watch(
   () => route.params.conversationId,
-  async (newId, oldId) => {
+  async (newId) => {
     if (newId) {
-      if (!oldId) { select(newId); return }
       loading.value = true
       select(newId)
       try {
@@ -85,7 +84,6 @@ async function handleSend(content) {
     await send(content)
     // 如果刚创建了新会话，跳转到该会话路由
     if (activeConversationId.value && !route.params.conversationId) {
-      router.push(`/chat/${activeConversationId.value}`)
     }
   } catch (err) {
     console.error('Failed to send message:', err)

@@ -73,7 +73,7 @@ export const useConversationStore = defineStore('conversation', () => {
    * @param {string|number} id
    */
   function setActive(id) {
-    activeConversationId.value = id
+    activeConversationId.value = id != null ? Number(id) : null
   }
 
   async function updateConversation(id, data) {
