@@ -24,7 +24,7 @@ public class KnowledgeBaseController {
      */
     @GetMapping
     public R<Page<KnowledgeBase>> list(
-            @RequestHeader("X-User-Id") Long userId,
+            @RequestHeader(value = "X-User-Id", required = false) Long userId,
             @RequestParam(required = false) String type,
             @RequestParam(required = false) String keyword,
             @RequestParam(defaultValue = "1") int page,
@@ -41,7 +41,7 @@ public class KnowledgeBaseController {
      */
     @PostMapping
     public R<KnowledgeBase> create(
-            @RequestHeader("X-User-Id") Long userId,
+            @RequestHeader(value = "X-User-Id", required = false) Long userId,
             @RequestBody KnowledgeBase kb) {
 
         log.info("创建知识库: userId={}, name={}, type={}", userId, kb.getName(), kb.getType());
@@ -54,7 +54,7 @@ public class KnowledgeBaseController {
      */
     @GetMapping("/{id}")
     public R<KnowledgeBase> detail(
-            @RequestHeader("X-User-Id") Long userId,
+            @RequestHeader(value = "X-User-Id", required = false) Long userId,
             @PathVariable Long id) {
 
         log.info("获取知识库详情: userId={}, id={}", userId, id);
@@ -67,7 +67,7 @@ public class KnowledgeBaseController {
      */
     @PutMapping("/{id}")
     public R<KnowledgeBase> update(
-            @RequestHeader("X-User-Id") Long userId,
+            @RequestHeader(value = "X-User-Id", required = false) Long userId,
             @PathVariable Long id,
             @RequestBody KnowledgeBase kb) {
 
@@ -81,7 +81,7 @@ public class KnowledgeBaseController {
      */
     @DeleteMapping("/{id}")
     public R<Void> delete(
-            @RequestHeader("X-User-Id") Long userId,
+            @RequestHeader(value = "X-User-Id", required = false) Long userId,
             @PathVariable Long id) {
 
         log.info("删除知识库: userId={}, id={}", userId, id);
@@ -94,7 +94,7 @@ public class KnowledgeBaseController {
      */
     @PostMapping("/{id}/sync")
     public R<String> sync(
-            @RequestHeader("X-User-Id") Long userId,
+            @RequestHeader(value = "X-User-Id", required = false) Long userId,
             @PathVariable Long id) {
 
         log.info("触发知识库同步: userId={}, id={}", userId, id);

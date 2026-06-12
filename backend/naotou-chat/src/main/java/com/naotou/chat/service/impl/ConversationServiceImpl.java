@@ -61,9 +61,13 @@ public class ConversationServiceImpl implements ConversationService {
     @Override
     @Transactional
     public void deleteConversation(Long id, Long userId) {
-        Conversation conversation = getConversation(id, userId);
-        conversation.setStatus(0);
-        conversationMapper.updateById(conversation);
+        getConversation(id, userId);
+        // 删除该会话下所有消息
+        messageMapper.delete(new LambdaQueryWrapper<Message>()
+                .eq(Message::getConversationId, id));
+        // 物理删除会话
+        conversationMapper.deleteById(id);
+        log.info("会话已删除: id={}", id);
     }
 
     @Override
@@ -82,11 +86,9 @@ public class ConversationServiceImpl implements ConversationService {
     }
 
     @Override
-    public void updateTitle(Long conversationId, String title) {
-        Conversation conversation = conversationMapper.selectById(conversationId);
-        if (conversation != null) {
-            conversation.setTitle(title);
-            conversationMapper.updateById(conversation);
-        }
+    public void updateTitle(Long conversationId, String title, Long userId) {
+        Conversation conversation = getConversation(conversationId, userId);
+        conversation.setTitle(title);
+        conversationMapper.updateById(conversation);
     }
 }

@@ -43,6 +43,10 @@ export function useConversation() {
     conversationStore.setActive(id)
   }
 
+  async function update(id, data) {
+    return conversationStore.updateConversation(id, data)
+  }
+
   return {
     conversations,
     activeConversationId,
@@ -51,6 +55,7 @@ export function useConversation() {
     fetchAll,
     create,
     remove,
-    select
+    select,
+    update
   }
 }

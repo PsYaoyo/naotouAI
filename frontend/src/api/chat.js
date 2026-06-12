@@ -25,6 +25,7 @@ export function createConversation(data) {
  * @returns {Promise}
  */
 export function getConversation(id) {
+  if (id == null || id === 'undefined') return Promise.reject(new Error('Invalid id'))
   return request.get(`/conversations/${id}`)
 }
 
@@ -34,7 +35,18 @@ export function getConversation(id) {
  * @returns {Promise}
  */
 export function deleteConversation(id) {
+  if (id == null || id === 'undefined') return Promise.reject(new Error('Invalid id'))
   return request.delete(`/conversations/${id}`)
+}
+
+/**
+ * Update a conversation.
+ * @param {string|number} id
+ * @param {Object} data - { title }
+ * @returns {Promise}
+ */
+export function updateConversation(id, data) {
+  return request.put(`/conversations/${id}`, data)
 }
 
 /**
@@ -44,6 +56,9 @@ export function deleteConversation(id) {
  * @returns {Promise}
  */
 export function getMessages(conversationId, params) {
+  if (conversationId == null || conversationId === 'undefined') {
+    return Promise.resolve({ data: { data: [] } })
+  }
   return request.get(`/conversations/${conversationId}/messages`, { params })
 }
 
@@ -63,7 +78,9 @@ export function sendMessageStream(conversationId, data, callbacks) {
   const controller = new AbortController()
   const token = getToken()
 
-  const url = `/api/conversations/${conversationId}/messages`
+  // 防止传 undefined/null
+  const safeId = (conversationId != null && conversationId !== 'undefined') ? conversationId : 'new'
+  const url = `/api/conversations/${safeId}/messages`
 
   fetch(url, {
     method: 'POST',
@@ -76,8 +93,8 @@ export function sendMessageStream(conversationId, data, callbacks) {
   })
     .then(async (response) => {
       if (!response.ok) {
-        const errorText = await response.text().catch(() => 'Unknown error')
-        throw new Error(`HTTP ${response.status}: ${errorText}`)
+        const text = await response.text().catch(() => 'Unknown error')
+        throw new Error(`HTTP ${response.status}: ${text}`)
       }
 
       const reader = response.body.getReader()
@@ -86,45 +103,31 @@ export function sendMessageStream(conversationId, data, callbacks) {
 
       while (true) {
         const { done, value } = await reader.read()
-        if (done) break
 
-        buffer += decoder.decode(value, { stream: true })
-
-        // Parse SSE events from buffer
-        const lines = buffer.split('\n')
-        // Keep the last partial line in the buffer
-        buffer = lines.pop() || ''
-
-        let currentEvent = ''
-        let currentData = ''
-
-        for (const line of lines) {
-          if (line.startsWith('event:')) {
-            currentEvent = line.slice(6).trim()
-          } else if (line.startsWith('data:')) {
-            currentData = line.slice(5).trim()
-          } else if (line === '') {
-            // Empty line = end of event
-            if (currentEvent === 'DATA' && currentData) {
-              if (onToken) onToken(currentData)
-            } else if (currentEvent === 'DONE') {
-              let metadata = {}
-              try {
-                metadata = JSON.parse(currentData)
-              } catch {
-                metadata = { raw: currentData }
-              }
-              if (onDone) onDone(metadata)
-              return
-            }
-            currentEvent = ''
-            currentData = ''
+        // 先处理可能含数据的 chunk，再处理 done
+        if (value) {
+          buffer += decoder.decode(value, { stream: true })
+          const lines = buffer.split('\n')
+          buffer = lines.pop() || ''
+          for (const line of lines) {
+            if (line.trim()) parseNdjsonLine(line, onToken)
           }
+        }
+
+        if (done) {
+          // 最后的 buffer 也要处理
+          if (buffer.trim()) parseNdjsonLine(buffer, onToken)
+          if (onDone) onDone({})
+          return
         }
       }
 
-      // Stream ended without a DONE event
-      if (onDone) onDone({})
+      function parseNdjsonLine(line, fn) {
+        try {
+          const obj = JSON.parse(line)
+          if (obj.t && fn) fn(obj.t)
+        } catch {}
+      }
     })
     .catch((error) => {
       if (error.name === 'AbortError') return

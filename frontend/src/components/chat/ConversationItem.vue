@@ -51,7 +51,7 @@ const emit = defineEmits(['delete'])
 const router = useRouter()
 
 const displayTitle = computed(() => {
-  return props.conversation.title || '未命名对话'
+  return props.conversation.title || '新对话'
 })
 
 const formattedDate = computed(() => {

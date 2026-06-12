@@ -29,8 +29,8 @@
 </template>
 
 <script setup>
-import { ref, watch, onMounted, onUnmounted } from 'vue'
-import { useRoute } from 'vue-router'
+import { ref, watch, onMounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import ChatHeader from '../components/chat/ChatHeader.vue'
 import ChatMessageList from '../components/chat/ChatMessageList.vue'
 import ChatInput from '../components/chat/ChatInput.vue'
@@ -39,8 +39,9 @@ import { useChat } from '../composables/useChat'
 import { useConversation } from '../composables/useConversation'
 
 const route = useRoute()
+const router = useRouter()
 const { messages, streaming, send, stop, loadMessages, clear } = useChat()
-const { select, fetchAll: fetchConversations } = useConversation()
+const { select, fetchAll: fetchConversations, activeConversationId } = useConversation()
 
 const loading = ref(false)
 const currentModel = ref('default')
@@ -55,8 +56,9 @@ const suggestedQuestions = [
 // Watch for route param changes to load conversation
 watch(
   () => route.params.conversationId,
-  async (newId) => {
+  async (newId, oldId) => {
     if (newId) {
+      if (!oldId) { select(newId); return }
       loading.value = true
       select(newId)
       try {
@@ -75,13 +77,16 @@ watch(
 )
 
 onMounted(async () => {
-  // Ensure conversation list is loaded
   await fetchConversations()
 })
 
 async function handleSend(content) {
   try {
     await send(content)
+    // 如果刚创建了新会话，跳转到该会话路由
+    if (activeConversationId.value && !route.params.conversationId) {
+      router.push(`/chat/${activeConversationId.value}`)
+    }
   } catch (err) {
     console.error('Failed to send message:', err)
   }

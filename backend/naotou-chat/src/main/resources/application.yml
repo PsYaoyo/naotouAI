@@ -25,7 +25,7 @@ spring:
       base-url: ${OPENAI_BASE_URL:https://ai-gw.huice.com/wdt3/compatible-mode}
       chat:
         options:
-          model: ${OPENAI_CHAT_MODEL:qwen3-max}
+          model: ${OPENAI_CHAT_MODEL:deepseek-v4-pro}
           temperature: 0.7
   datasource:
     url: jdbc:mysql://${MYSQL_HOST:121.199.38.85}:${MYSQL_PORT:3309}/naotou?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai

@@ -1,68 +1,88 @@
 import { defineStore } from 'pinia'
-import { ref, computed } from 'vue'
+import { ref, reactive, computed } from 'vue'
 import * as chatApi from '../api/chat'
+import { useConversationStore } from './conversationStore'
+import { useKnowledgeStore } from './knowledgeStore'
 
 export const useChatStore = defineStore('chat', () => {
-  // ─── State ────────────────────────────────────────────────────────
   const messages = ref([])
   const streaming = ref(false)
   const abortController = ref(null)
 
-  // ─── Getters ──────────────────────────────────────────────────────
   const lastAssistantMessage = computed(() => {
     const reversed = [...messages.value].reverse()
     return reversed.find((m) => m.role === 'assistant') || null
   })
 
-  // ─── Actions ──────────────────────────────────────────────────────
-
-  /**
-   * Send a message and start streaming the response.
-   * @param {string} content - The user's message content.
-   * @param {string[]} kbIds - Optional knowledge base IDs to reference.
-   */
   async function sendMessage(content, kbIds = []) {
-    // Add user message to the local list
-    const userMessage = {
+    const conversationStore = useConversationStore()
+    const knowledgeStore = useKnowledgeStore()
+
+    // 如果没有活跃会话，先创建一个
+    let conversationId = conversationStore.activeConversationId
+    if (!conversationId) {
+      const newConv = await conversationStore.createConversation(
+        content.slice(0, 50) || '新对话'
+      )
+      conversationId = newConv.id
+    }
+
+    // 添加用户消息
+    messages.value.push({
       id: `user-${Date.now()}`,
       role: 'user',
       content,
       created_at: new Date().toISOString()
-    }
-    messages.value.push(userMessage)
+    })
 
-    // Create a placeholder for the assistant response
-    const assistantMessage = {
+    // 占位助手消息 — 使用 reactive 确保深度响应
+    const assistantMsg = reactive({
       id: `assistant-${Date.now()}`,
       role: 'assistant',
       content: '',
       created_at: new Date().toISOString()
-    }
-    messages.value.push(assistantMessage)
+    })
+    messages.value.push(assistantMsg)
 
     streaming.value = true
 
-    const { abort } = chatApi.sendMessageStream(
-      userMessage.conversationId || null,
+    const renderQueue = []
+      let rendering = false
+
+      async function flushQueue() {
+        if (rendering) return
+        rendering = true
+        while (renderQueue.length > 0) {
+          const token = renderQueue.shift()
+          assistantMsg.content += token
+          await new Promise(r => setTimeout(r, 16)) // ~60fps 逐字渲染
+        }
+        rendering = false
+      }
+
+      const { abort } = chatApi.sendMessageStream(
+      conversationId,
       {
         content,
-        knowledge_base_ids: kbIds
+        kbIds: knowledgeStore.selectedKbIds.length > 0 ? knowledgeStore.selectedKbIds : kbIds,
+        conversationId
       },
       {
         onToken: (token) => {
-          appendToken(token)
+          renderQueue.push(token)
+          flushQueue()
         },
         onDone: (metadata) => {
-          finishStreaming(metadata.message_id || assistantMessage.id)
+          assistantMsg.id = metadata.message_id || assistantMsg.id
+          streaming.value = false
+          abortController.value = null
         },
         onError: (error) => {
           console.error('Stream error:', error)
-          // Mark the assistant message with the error
-          const lastMsg = messages.value[messages.value.length - 1]
-          if (lastMsg && lastMsg.role === 'assistant') {
-            lastMsg.content = lastMsg.content || '抱歉，回复生成失败，请重试。'
-            lastMsg.error = true
+          if (!assistantMsg.content) {
+            assistantMsg.content = '抱歉，回复生成失败，请重试。'
           }
+          assistantMsg.error = true
           streaming.value = false
           abortController.value = null
         }
@@ -72,9 +92,6 @@ export const useChatStore = defineStore('chat', () => {
     abortController.value = abort
   }
 
-  /**
-   * Abort the current streaming response.
-   */
   function abortStreaming() {
     if (abortController.value) {
       abortController.value.abort()
@@ -83,34 +100,6 @@ export const useChatStore = defineStore('chat', () => {
     streaming.value = false
   }
 
-  /**
-   * Append a token to the last assistant message.
-   * @param {string} token
-   */
-  function appendToken(token) {
-    const lastMsg = messages.value[messages.value.length - 1]
-    if (lastMsg && lastMsg.role === 'assistant') {
-      lastMsg.content += token
-    }
-  }
-
-  /**
-   * Finalize the streaming response.
-   * @param {string} messageId - The server-assigned message ID.
-   */
-  function finishStreaming(messageId) {
-    const lastMsg = messages.value[messages.value.length - 1]
-    if (lastMsg && lastMsg.role === 'assistant') {
-      lastMsg.id = messageId
-    }
-    streaming.value = false
-    abortController.value = null
-  }
-
-  /**
-   * Load messages for a conversation from the server.
-   * @param {string|number} conversationId
-   */
   async function loadMessages(conversationId) {
     try {
       const response = await chatApi.getMessages(conversationId)
@@ -122,9 +111,6 @@ export const useChatStore = defineStore('chat', () => {
     }
   }
 
-  /**
-   * Clear all messages from the local state.
-   */
   function clearMessages() {
     messages.value = []
     streaming.value = false
@@ -135,18 +121,8 @@ export const useChatStore = defineStore('chat', () => {
   }
 
   return {
-    // State
-    messages,
-    streaming,
-    abortController,
-    // Getters
+    messages, streaming, abortController,
     lastAssistantMessage,
-    // Actions
-    sendMessage,
-    abortStreaming,
-    appendToken,
-    finishStreaming,
-    loadMessages,
-    clearMessages
+    sendMessage, abortStreaming, loadMessages, clearMessages
   }
 })

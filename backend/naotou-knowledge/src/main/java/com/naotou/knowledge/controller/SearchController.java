@@ -33,7 +33,7 @@ public class SearchController {
             @RequestParam String query,
             @RequestParam Long kbId,
             @RequestParam(defaultValue = "5") Integer topK,
-            @RequestHeader("X-User-Id") Long userId) {
+            @RequestHeader(value = "X-User-Id", required = false) Long userId) {
 
         log.info("语义搜索请求: userId={}, kbId={}, topK={}, query={}", userId, kbId, topK, query);
 

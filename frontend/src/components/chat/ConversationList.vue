@@ -31,17 +31,13 @@ import ConversationItem from './ConversationItem.vue'
 import { useConversation } from '../../composables/useConversation'
 
 const router = useRouter()
-const { conversations, activeConversationId, loading, remove } = useConversation()
+const { conversations, loading, remove } = useConversation()
 
 const scrollContainer = ref(null)
 
 async function handleDelete(id) {
   await remove(id)
-
-  // Navigate to default chat if the active conversation was deleted
-  if (activeConversationId.value === null || activeConversationId.value === id) {
-    router.push('/chat')
-  }
+  router.replace('/chat')
 }
 </script>
 

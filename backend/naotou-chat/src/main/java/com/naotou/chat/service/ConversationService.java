@@ -21,5 +21,5 @@ public interface ConversationService {
 
     List<Message> getMessages(Long conversationId, Long beforeId, int size);
 
-    void updateTitle(Long conversationId, String title);
+    void updateTitle(Long conversationId, String title, Long userId);
 }

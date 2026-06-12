@@ -33,7 +33,7 @@ public class DocumentController {
 
     @GetMapping
     public R<List<Document>> list(
-            @RequestHeader("X-User-Id") Long userId,
+            @RequestHeader(value = "X-User-Id", required = false) Long userId,
             @PathVariable Long kbId) {
         log.info("查询文档列表: userId={}, kbId={}", userId, kbId);
         return R.ok(knowledgeBaseService.getDocuments(kbId, userId));
@@ -45,7 +45,7 @@ public class DocumentController {
     @PostMapping(consumes = "multipart/form-data")
     @Transactional
     public R<Document> uploadFile(
-            @RequestHeader("X-User-Id") Long userId,
+            @RequestHeader(value = "X-User-Id", required = false) Long userId,
             @PathVariable Long kbId,
             @RequestParam("file") MultipartFile file) {
 
@@ -82,7 +82,7 @@ public class DocumentController {
 
     @PostMapping(consumes = "application/json")
     public R<Document> addDocument(
-            @RequestHeader("X-User-Id") Long userId,
+            @RequestHeader(value = "X-User-Id", required = false) Long userId,
             @PathVariable Long kbId,
             @RequestBody Document doc) {
         log.info("添加文档: userId={}, kbId={}, title={}, sourceType={}",
@@ -92,7 +92,7 @@ public class DocumentController {
 
     @DeleteMapping("/{docId}")
     public R<Void> delete(
-            @RequestHeader("X-User-Id") Long userId,
+            @RequestHeader(value = "X-User-Id", required = false) Long userId,
             @PathVariable Long kbId,
             @PathVariable Long docId) {
         log.info("删除文档: userId={}, kbId={}, docId={}", userId, kbId, docId);
@@ -102,7 +102,7 @@ public class DocumentController {
 
     @PostMapping("/batch-delete")
     public R<Void> batchDelete(
-            @RequestHeader("X-User-Id") Long userId,
+            @RequestHeader(value = "X-User-Id", required = false) Long userId,
             @PathVariable Long kbId,
             @RequestBody List<Long> docIds) {
         log.info("批量删除文档: userId={}, kbId={}, count={}", userId, kbId, docIds.size());

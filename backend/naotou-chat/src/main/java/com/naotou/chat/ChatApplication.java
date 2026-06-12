@@ -6,9 +6,8 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.cloud.client.discovery.EnableDiscoveryClient;
 import org.springframework.cloud.openfeign.EnableFeignClients;
 
-@SpringBootApplication(scanBasePackages = {"com.naotou.chat", "com.naotou.common"})
+@SpringBootApplication(scanBasePackages = {"com.naotou.chat"})
 @EnableDiscoveryClient
-@EnableFeignClients
 @MapperScan("com.naotou.chat.mapper")
 public class ChatApplication {
     public static void main(String[] args) {

@@ -22,7 +22,15 @@ export const useConversationStore = defineStore('conversation', () => {
     loading.value = true
     try {
       const response = await chatApi.getConversations()
-      conversations.value = response.data.data || response.data || []
+      const raw = response.data.data || response.data || {}
+      // Backend returns Page object {records: [...], total: N}
+      if (Array.isArray(raw)) {
+        conversations.value = raw
+      } else if (raw.records && Array.isArray(raw.records)) {
+        conversations.value = raw.records
+      } else {
+        conversations.value = []
+      }
     } catch (error) {
       console.error('Failed to fetch conversations:', error)
       conversations.value = []
@@ -50,10 +58,13 @@ export const useConversationStore = defineStore('conversation', () => {
    */
   async function deleteConversation(id) {
     await chatApi.deleteConversation(id)
+    const wasActive = activeConversationId.value === id
     conversations.value = conversations.value.filter((c) => c.id !== id)
 
-    if (activeConversationId.value === id) {
-      activeConversationId.value = conversations.value.length > 0 ? conversations.value[0].id : null
+    if (wasActive) {
+      activeConversationId.value = null
+    } else if (activeConversationId.value !== id && conversations.value.length > 0) {
+      // 保持当前活动不变
     }
   }
 
@@ -65,17 +76,23 @@ export const useConversationStore = defineStore('conversation', () => {
     activeConversationId.value = id
   }
 
+  async function updateConversation(id, data) {
+    await chatApi.updateConversation(id, data)
+    const conv = conversations.value.find(c => c.id === id)
+    if (conv) {
+      conv.title = data.title || conv.title
+    }
+  }
+
   return {
-    // State
     conversations,
     activeConversationId,
     loading,
-    // Getters
     activeConversation,
-    // Actions
     fetchConversations,
     createConversation,
     deleteConversation,
-    setActive
+    setActive,
+    updateConversation
   }
 })

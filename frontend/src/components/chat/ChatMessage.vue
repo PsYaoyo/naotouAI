@@ -1,11 +1,5 @@
 <template>
   <div class="chat-message" :class="[`message-${message.role}`, { streaming: isStreaming }]">
-    <div v-if="message.role === 'assistant'" class="message-avatar">
-      <el-avatar :size="32" icon="Cpu">
-        AI
-      </el-avatar>
-    </div>
-
     <div class="message-body">
       <div class="message-content">
         <div
@@ -52,10 +46,6 @@
         </el-button>
         <span class="message-time">{{ formattedTime }}</span>
       </div>
-    </div>
-
-    <div v-if="message.role === 'user'" class="message-avatar">
-      <el-avatar :size="32" icon="UserFilled" />
     </div>
   </div>
 </template>
@@ -141,7 +131,7 @@ async function copyContent() {
 }
 
 .message-user {
-  flex-direction: row-reverse;
+  justify-content: flex-end;
 }
 
 .message-body {
@@ -179,11 +169,6 @@ async function copyContent() {
   background: #fff;
   color: #303133;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-}
-
-.message-avatar {
-  flex-shrink: 0;
-  padding-top: 4px;
 }
 
 .streaming-placeholder {
