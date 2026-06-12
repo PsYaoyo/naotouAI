@@ -1,6 +1,6 @@
 package com.naotou.chat.service.impl;
 
-import com.naotou.chat.client.KnowledgeFeignClient;
+import com.naotou.chat.client.KnowledgeSearchClient;
 import com.naotou.chat.entity.Conversation;
 import com.naotou.chat.entity.Message;
 import com.naotou.chat.mapper.ConversationMapper;
@@ -37,7 +37,7 @@ public class ChatServiceImpl implements ChatService {
     private final ConversationService conversationService;
     private final ConversationMapper conversationMapper;
     private final MessageMapper messageMapper;
-    private final KnowledgeFeignClient knowledgeFeignClient;
+    private final KnowledgeSearchClient knowledgeSearchClient;
     private final ObjectMapper objectMapper;
 
     @Override
@@ -59,102 +59,83 @@ public class ChatServiceImpl implements ChatService {
         // 2. 保存用户消息
         saveMessage(conversationId, "user", request.getContent());
 
-        // 3. 检索知识库（RAG）
-        List<ChunkResult> chunks = Collections.emptyList();
-        if (request.getKbIds() != null && !request.getKbIds().isEmpty() && userId != null) {
-            chunks = new ArrayList<>();
-            for (Long kbId : request.getKbIds()) {
-                try {
-                    R<List<ChunkResult>> result = knowledgeFeignClient.search(
-                            request.getContent(), kbId, KnowledgeConstants.DEFAULT_SEARCH_TOP_K, userId);
-                    if (result != null && result.getData() != null) {
-                        chunks.addAll(result.getData());
-                    }
-                } catch (Exception e) {
-                    log.warn("知识库搜索失败 kbId={}: {}", kbId, e.getMessage());
+        // 3. 检索知识库（RAG）— WebClient 非阻塞
+        Mono<List<ChunkResult>> chunksMono = Flux.fromIterable(
+                        request.getKbIds() != null ? request.getKbIds() : List.<Long>of())
+                .flatMap(kbId -> knowledgeSearchClient.search(
+                        request.getContent(), kbId, KnowledgeConstants.DEFAULT_SEARCH_TOP_K, userId))
+                .filter(r -> r != null && r.getData() != null)
+                .flatMap(r -> Flux.fromIterable(r.getData()))
+                .collectList()
+                .defaultIfEmpty(Collections.emptyList());
+
+        // 4-5. 构建Prompt + 流式调用LLM（用 chunksMono 结果）
+        final Long finalConversationId = conversationId;
+        return chunksMono.flatMapMany(chunks -> {
+            List<org.springframework.ai.chat.messages.Message> messages = new ArrayList<>();
+            String prompt = """
+                    你是一个企业知识问答助手，名叫"挠头AI"。
+                    请根据以下规则回答用户问题：\n
+                    1. 如果提供了参考资料，请基于参考资料回答\n
+                    2. 如果参考资料不足以回答问题，请如实说明\n
+                    3. 回答要专业、准确、简洁\n
+                    4. 使用Markdown格式组织回答\n
+                    """;
+            StringBuilder systemPrompt = new StringBuilder(prompt);
+            if (!chunks.isEmpty()) {
+                systemPrompt.append("\n---\n## 参考资料\n\n");
+                for (int i = 0; i < chunks.size(); i++) {
+                    ChunkResult chunk = chunks.get(i);
+                    systemPrompt.append("【参考").append(i + 1).append("】来源：")
+                            .append(chunk.getDocumentTitle()).append("\n")
+                            .append(chunk.getContent()).append("\n\n");
                 }
             }
-        }
-
-        // 4. 构建Prompt
-        List<org.springframework.ai.chat.messages.Message> messages = new ArrayList<>();
-
-        // 系统提示词 + RAG上下文
-        StringBuilder systemPrompt = new StringBuilder();
-        systemPrompt.append("你是一个企业知识问答助手，名叫\"挠头AI\"。");
-        systemPrompt.append("请根据以下规则回答用户问题：\n");
-        systemPrompt.append("1. 如果提供了参考资料，请基于参考资料回答\n");
-        systemPrompt.append("2. 如果参考资料不足以回答问题，请如实说明\n");
-        systemPrompt.append("3. 回答要专业、准确、简洁\n");
-        systemPrompt.append("4. 使用Markdown格式组织回答\n");
-
-        if (!chunks.isEmpty()) {
-            systemPrompt.append("\n---\n## 参考资料\n\n");
-            for (int i = 0; i < chunks.size(); i++) {
-                ChunkResult chunk = chunks.get(i);
-                systemPrompt.append("【参考").append(i + 1).append("】来源：")
-                        .append(chunk.getDocumentTitle()).append("\n")
-                        .append(chunk.getContent()).append("\n\n");
+            messages.add(new SystemMessage(systemPrompt.toString()));
+            List<Message> history = conversationService.getMessages(finalConversationId, null, 10);
+            for (Message msg : history) {
+                if ("user".equals(msg.getRole())) messages.add(new UserMessage(msg.getContent()));
+                else if ("assistant".equals(msg.getRole())) messages.add(new AssistantMessage(msg.getContent()));
             }
-        }
+            messages.add(new UserMessage(request.getContent()));
 
-        messages.add(new SystemMessage(systemPrompt.toString()));
-
-        // 加载最近历史消息（最近10条）
-        List<Message> history = conversationService.getMessages(conversationId, null, 10);
-        for (Message msg : history) {
-            if ("user".equals(msg.getRole())) {
-                messages.add(new UserMessage(msg.getContent()));
-            } else if ("assistant".equals(msg.getRole())) {
-                messages.add(new AssistantMessage(msg.getContent()));
-            }
-        }
-
-        // 当前用户消息
-        messages.add(new UserMessage(request.getContent()));
-
-        Prompt prompt = new Prompt(messages);
-
-        // 5. 流式调用LLM
-        StringBuilder fullResponse = new StringBuilder();
-        String chunkMetadataJson = serializeChunks(chunks);
-        final Long finalConversationId = conversationId;
-
-        return chatClient.prompt(prompt).stream().chatResponse()
-                .map(ChatResponse::getResults)
-                .map(results -> {
-                    if (results.isEmpty()) return "";
-                    String content = results.get(0).getOutput().getContent();
-                    fullResponse.append(content);
-                    return content;
-                })
-                .doOnComplete(() -> {
-                    // 流结束，保存助手消息
-                    String content = fullResponse.toString();
-                    if (!content.isEmpty()) {
-                        Message assistantMsg = new Message();
-                        assistantMsg.setConversationId(finalConversationId);
-                        assistantMsg.setRole("assistant");
-                        assistantMsg.setContent(content);
-                        assistantMsg.setMetadataJson(chunkMetadataJson);
-                        messageMapper.insert(assistantMsg);
-                        log.info("助手消息已保存, conversationId={}, length={}",
-                                finalConversationId, content.length());
-                    }
-                })
-                .doOnError(error -> {
-                    // 部分保存
-                    String content = fullResponse.toString();
-                    if (!content.isEmpty()) {
-                        Message assistantMsg = new Message();
-                        assistantMsg.setConversationId(finalConversationId);
-                        assistantMsg.setRole("assistant");
-                        assistantMsg.setContent(content + "\n\n[回复中断]");
-                        assistantMsg.setMetadataJson(chunkMetadataJson);
-                        messageMapper.insert(assistantMsg);
-                    }
-                    log.error("流式对话异常", error);
-                });
+            StringBuilder fullResponse = new StringBuilder();
+            String metaJson = serializeChunks(chunks);
+            return chatClient.prompt(new Prompt(messages)).stream().chatResponse()
+                    .map(ChatResponse::getResults)
+                    .map(results -> {
+                        if (results == null || results.isEmpty()) return "";
+                        var output = results.get(0).getOutput();
+                        if (output == null) return "";
+                        String content = output.getContent();
+                        if (content == null) return "";
+                        fullResponse.append(content);
+                        return content;
+                    })
+                    .doOnComplete(() -> {
+                        String c = fullResponse.toString();
+                        if (!c.isEmpty()) {
+                            Message m = new Message();
+                            m.setConversationId(finalConversationId);
+                            m.setRole("assistant");
+                            m.setContent(c);
+                            m.setMetadataJson(metaJson);
+                            messageMapper.insert(m);
+                        }
+                    })
+                    .doOnError(error -> {
+                        String c = fullResponse.toString();
+                        if (!c.isEmpty()) {
+                            Message m = new Message();
+                            m.setConversationId(finalConversationId);
+                            m.setRole("assistant");
+                            m.setContent(c + "\n\n[回复中断]");
+                            m.setMetadataJson(metaJson);
+                            messageMapper.insert(m);
+                        }
+                        log.error("流式对话异常", error);
+                    });
+        });
     }
 
     @Override
