@@ -10,6 +10,7 @@
       </div>
       <KnowledgeBaseList
         :loading="loading"
+        :selected-kb-id="selectedKbId"
         @select="handleSelectKb"
         @edit="handleEditKb"
         @delete="handleDeleteKb"
@@ -132,8 +133,6 @@ async function handleDeleteKb(kb) {
 
 async function handleSyncKb(kb) {
   try {
-    kb.syncing = true
-    kb.syncFailed = false
     const oldSyncAt = kb.lastSyncAt
     await sync(kb.id)
 
@@ -142,9 +141,8 @@ async function handleSyncKb(kb) {
       await new Promise(r => setTimeout(r, 2000))
       await fetchAll()
       const updated = kbList.value.find(k => k.id === kb.id)
-      if (updated && updated.lastSyncAt && updated.lastSyncAt !== oldSyncAt) {
+      if (updated && !updated.syncing && updated.lastSyncAt && updated.lastSyncAt !== oldSyncAt) {
         // 同步完成：刷新文档列表
-        kb.syncing = false
         if (selectedKbId.value === kb.id) {
           docLoading.value = true
           await fetchDocuments(kb.id)
@@ -153,13 +151,8 @@ async function handleSyncKb(kb) {
         return
       }
     }
-    // 超时
-    kb.syncing = false
-    kb.syncFailed = true
   } catch (err) {
     console.error('Failed to sync knowledge base:', err)
-    kb.syncing = false
-    kb.syncFailed = true
   }
 }
 

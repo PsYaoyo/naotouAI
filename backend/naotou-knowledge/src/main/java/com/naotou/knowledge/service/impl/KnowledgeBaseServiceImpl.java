@@ -50,7 +50,21 @@ public class KnowledgeBaseServiceImpl implements KnowledgeBaseService {
             wrapper.like(KnowledgeBase::getName, keyword);
         }
 
-        return kbMapper.selectPage(new Page<>(page, size), wrapper);
+        Page<KnowledgeBase> result = kbMapper.selectPage(new Page<>(page, size), wrapper);
+
+        // 填充文档数量和同步状态
+        for (KnowledgeBase kb : result.getRecords()) {
+            Long count = documentMapper.selectCount(
+                new LambdaQueryWrapper<Document>().eq(Document::getKbId, kb.getId())
+            );
+            kb.setDocumentCount(count.intValue());
+
+            // 从 Redis 读取同步状态
+            String lockKey = KnowledgeConstants.SYNC_LOCK_PREFIX + kb.getId();
+            kb.setSyncing(Boolean.TRUE.equals(redisTemplate.hasKey(lockKey)));
+        }
+
+        return result;
     }
 
     @Override
@@ -149,11 +163,16 @@ public class KnowledgeBaseServiceImpl implements KnowledgeBaseService {
     @Override
     @Transactional
     public Document addDocument(Long kbId, Document doc, Long userId) {
-        getKb(kbId, userId); // 验证知识库存在且属于当前用户
+        KnowledgeBase kb = getKb(kbId, userId); // 验证知识库存在且属于当前用户
         doc.setKbId(kbId);
         doc.setChunkCount(0);
         doc.setStatus(1);
         documentMapper.insert(doc);
+
+        // 添加文档后，清除同步时间标记，表示需要重新同步
+        kb.setLastSyncAt(null);
+        kbMapper.updateById(kb);
+
         return doc;
     }
 

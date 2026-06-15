@@ -14,6 +14,7 @@
         v-for="kb in kbList"
         :key="kb.id"
         :kb="kb"
+        :selected="kb.id === selectedKbId"
         @click="handleSelect(kb)"
         @edit="handleEdit(kb)"
         @delete="handleDelete(kb)"
@@ -33,6 +34,10 @@ defineProps({
   loading: {
     type: Boolean,
     default: false
+  },
+  selectedKbId: {
+    type: Number,
+    default: null
   }
 })
 

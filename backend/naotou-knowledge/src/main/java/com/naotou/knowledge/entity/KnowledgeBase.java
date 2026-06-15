@@ -25,6 +25,12 @@ public class KnowledgeBase {
 
     private Integer chunkCount;
 
+    @TableField(exist = false)
+    private Integer documentCount;
+
+    @TableField(exist = false)
+    private Boolean syncing;
+
     private Integer status;
 
     private Long createdBy;
