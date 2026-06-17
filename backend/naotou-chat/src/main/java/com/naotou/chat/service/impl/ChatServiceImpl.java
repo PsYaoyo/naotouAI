@@ -7,6 +7,7 @@ import com.naotou.chat.mapper.ConversationMapper;
 import com.naotou.chat.mapper.MessageMapper;
 import com.naotou.chat.service.ChatService;
 import com.naotou.chat.service.ConversationService;
+import com.naotou.chat.tool.ToolRegistry;
 import com.naotou.common.constant.KnowledgeConstants;
 import com.naotou.common.dto.ChatRequest;
 import com.naotou.common.dto.ChunkResult;
@@ -30,7 +31,7 @@ import java.util.stream.Collectors;
 
 @Slf4j
 @Service
-@RequiredArgsConstructor
+@RequiredArgsConstructor// 自动注入 lombok生成final字段的构造函数
 public class ChatServiceImpl implements ChatService {
 
     private final ChatClient chatClient;
@@ -39,6 +40,7 @@ public class ChatServiceImpl implements ChatService {
     private final MessageMapper messageMapper;
     private final KnowledgeSearchClient knowledgeSearchClient;
     private final ObjectMapper objectMapper;
+    private final ToolRegistry toolRegistry;
 
     @Override
     public Flux<String> chat(ChatRequest request, Long userId) {
@@ -82,6 +84,7 @@ public class ChatServiceImpl implements ChatService {
                     4. 使用Markdown格式组织回答\n
                     """;
             StringBuilder systemPrompt = new StringBuilder(prompt);
+            systemPrompt.append(toolRegistry.getToolsPrompt());
             if (!chunks.isEmpty()) {
                 systemPrompt.append("\n---\n## 参考资料\n\n");
                 for (int i = 0; i < chunks.size(); i++) {
@@ -113,7 +116,7 @@ public class ChatServiceImpl implements ChatService {
                         return content;
                     })
                     .doOnComplete(() -> {
-                        String c = fullResponse.toString();
+                        String c = toolRegistry.processToolCalls(fullResponse.toString());
                         if (!c.isEmpty()) {
                             Message m = new Message();
                             m.setConversationId(finalConversationId);
